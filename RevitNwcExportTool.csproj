@@ -1,0 +1,58 @@
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <ProjectGuid>{8FA92A74-9C79-4F33-81C2-3A61A545B716}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AssemblyName>RevitNwcExportTool</AssemblyName>
+    <RootNamespace>RevitNwcExportTool</RootNamespace>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <DefineConstants>REVIT</DefineConstants>
+    <LangVersion>7.3</LangVersion>
+    <Optimize>true</Optimize>
+    <RevitVersion Condition="'$(RevitVersion)' == ''">2024</RevitVersion>
+    <DefineConstants Condition="'$(RevitVersion)' == '2024'">$(DefineConstants);REVIT2024</DefineConstants>
+    <RevitApiDir Condition="'$(RevitApiDir)' == ''">D:\Programs\Revit $(RevitVersion)</RevitApiDir>
+    <OutputPath>dist\$(RevitVersion)\</OutputPath>
+    <IntermediateOutputPath>obj\Revit\$(RevitVersion)\$(Configuration)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="WindowsFormsIntegration" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="RevitAPI">
+      <HintPath>$(RevitApiDir)\RevitAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RevitAPIUI">
+      <HintPath>$(RevitApiDir)\RevitAPIUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Compile Include="FolderHistory.cs;FolderSettings.cs;RevitCommand.cs;Sorter.cs;WindowsFolderPicker.cs;Geometry\*.cs;Export\*.cs" />
+    <Page Include="Export\ExportWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Export\ExportTheme.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Geometry\CheckWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="GenerateAddinManifest" AfterTargets="Build">
+    <Copy SourceFiles="RevitNwcExportTool.addin" DestinationFolder="$(TargetDir)" />
+    <XmlPoke XmlInputPath="$(TargetDir)RevitNwcExportTool.addin"
+             Query="/RevitAddIns/AddIn/Assembly" Value="$(TargetPath)" />
+  </Target>
+</Project>

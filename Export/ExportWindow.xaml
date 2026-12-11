@@ -1,0 +1,159 @@
+<Window x:Class="RevitNwcExportTool.Export.ExportWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:forms="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
+        Title="RevitNwcExportTool" Width="1080" Height="760" MinWidth="840" MinHeight="690"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
+  <Grid>
+    <TabControl x:Name="ToolsTabs">
+      <TabControl.Resources>
+        <Style TargetType="TabItem">
+          <Setter Property="Foreground" Value="{DynamicResource Export.Text}"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="TabItem">
+                <Border x:Name="Tab" Margin="0,0,4,0" Padding="16,8" CornerRadius="5,5,0,0"
+                        Background="{DynamicResource Export.Window}" BorderBrush="{DynamicResource Export.GridLine}"
+                        BorderThickness="1,1,1,0">
+                  <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Export.Hover}"/>
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Export.Selected}"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource Export.Accent}"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </TabControl.Resources>
+      <TabControl.Template>
+        <ControlTemplate TargetType="TabControl">
+          <DockPanel>
+            <TabPanel IsItemsHost="True" DockPanel.Dock="Top" Margin="18,10,145,0"/>
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Export.Border}">
+              <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+            </Border>
+          </DockPanel>
+        </ControlTemplate>
+      </TabControl.Template>
+      <TabItem Header="Экспорт NWC">
+        <Grid Margin="18">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+
+          <DockPanel Margin="0,0,0,8">
+            <TextBlock x:Name="ModelCount" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+            <WrapPanel x:Name="QueueActions">
+              <Button Content="Добавить RVT…" Click="AddFiles"/>
+              <Button Content="Добавить из папки…" Click="AddFolder"/>
+              <Button x:Name="PasteRvtPathsButton" Content="Вставить пути RVT" Click="PasteRvtPaths"
+                      ToolTip="Добавить из буфера обмена список полных путей или отчёт проверки 3D."/>
+              <Button Content="Найти RVT без NWC…" Click="AnalyzeMissing"
+                      ToolTip="Проверяет папку выгрузки и заменяет список моделями, для которых отсутствуют NWC."/>
+              <Button Content="Убрать выбранные" Click="RemoveFiles"/>
+            </WrapPanel>
+          </DockPanel>
+          <ListBox x:Name="Models" Grid.Row="1" SelectionMode="Extended"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Модели RVT">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Padding="4,2" ToolTip="{Binding}"/>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Grid Grid.Row="2" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="154"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Label Content="Папка для NWC" Target="{Binding ElementName=Destination}" VerticalAlignment="Center"/>
+            <TextBox x:Name="Destination" Grid.Column="1"/>
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="Обзор…" Click="PickDestination"/>
+          </Grid>
+
+          <GroupBox Grid.Row="3" Header="3D-вид и рабочие наборы" Margin="0,10,0,0" Padding="8">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="144"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <Label Content="Имя 3D-вида" Target="{Binding ElementName=ViewName}"/>
+              <TextBox x:Name="ViewName" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,5"
+                       ToolTip="Если 3D-вида с таким именем нет, плагин создаст его во временной копии."/>
+              <CheckBox x:Name="UseTemplate" Grid.Row="1" Grid.ColumnSpan="3" Content="Назначать шаблон 3D-вида"
+                        IsChecked="True"/>
+              <Label Grid.Row="2" Content="Имя шаблона" Target="{Binding ElementName=TemplateName}"/>
+              <TextBox x:Name="TemplateName" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,5"
+                       IsEnabled="{Binding IsChecked, ElementName=UseTemplate}"/>
+              <Label Grid.Row="3" Content="RVT с шаблоном" Target="{Binding ElementName=TemplateSource}"
+                     ToolTip="Используется, если в модели отсутствует шаблон. Поддерживаются пути RVT и RSN."/>
+              <TextBox x:Name="TemplateSource" Grid.Row="3" Grid.Column="1" Margin="0,0,0,5"
+                       IsEnabled="{Binding IsChecked, ElementName=UseTemplate}"/>
+              <Button Grid.Row="3" Grid.Column="2" Margin="8,0,0,5" Content="Обзор…" Click="PickTemplate"
+                      IsEnabled="{Binding IsChecked, ElementName=UseTemplate}"/>
+              <Label Grid.Row="4" Content="Закрыть наборы" Target="{Binding ElementName=WorksetTokens}"/>
+              <TextBox x:Name="WorksetTokens" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                       ToolTip="Фрагменты имён через запятую. Пустое поле оставляет все пользовательские наборы открытыми."/>
+            </Grid>
+          </GroupBox>
+
+          <GroupBox Grid.Row="4" Header="Параметры NWC" Margin="0,10,0,0" Padding="8,8,8,0">
+            <WrapPanel>
+              <CheckBox x:Name="SharedCoordinates" Content="Общие координаты" IsChecked="True"
+                        ToolTip="Снимите флажок для внутренних координат Revit."/>
+              <CheckBox x:Name="ExportRooms" Content="Геометрия помещений"/>
+              <CheckBox x:Name="ExportLinks" Content="Загруженные RVT-связи"
+                        ToolTip="Проверьте фильтр закрываемых рабочих наборов, если связи находятся на этих наборах."/>
+              <CheckBox x:Name="FastProfile" Content="Быстрый профиль" IsChecked="True"
+                        ToolTip="Отключает URL, поиск недостающих материалов и конвертацию связанных CAD."/>
+              <CheckBox x:Name="CheckGeometry" Content="Предварительная проверка 3D" IsChecked="True"
+                        ToolTip="При быстром экспорте без помещений и RVT-связей записывает результат проверки вида в журнал. Итог определяет экспортёр Revit."/>
+              <CheckBox x:Name="DiagnosticFallback" Content="Резервный 3D без шаблона"
+                        ToolTip="Когда экспортный вид пуст, попробовать временный вид проверки 3D. В NWC могут попасть элементы, скрытые шаблоном."/>
+              <CheckBox x:Name="AllowRadialDimensionRemoval" Content="Удалять повреждённые радиальные размеры в копии"
+                        ToolTip="Если радиальный размер блокирует открытие RVT, разрешает Revit удалить его во временной копии. Копия закрывается без сохранения."/>
+              <CheckBox x:Name="Overwrite" Content="Заменять существующие NWC"/>
+            </WrapPanel>
+          </GroupBox>
+
+          <DockPanel Grid.Row="5" Margin="0,14,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+              <Button x:Name="Start" Content="Экспортировать" Click="StartExport" IsDefault="True"/>
+              <Button Content="Закрыть" Margin="0" IsCancel="True"/>
+            </StackPanel>
+            <TextBlock x:Name="Feedback" Margin="0,0,12,0" VerticalAlignment="Center"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="SortingTab" Header="Сортировка RVT и NWC">
+        <forms:WindowsFormsHost x:Name="SorterHost"/>
+      </TabItem>
+    </TabControl>
+    <CheckBox x:Name="ThemeToggle" Content="Тёмная тема" HorizontalAlignment="Right"
+              VerticalAlignment="Top" Margin="0,20,18,0"/>
+  </Grid>
+</Window>

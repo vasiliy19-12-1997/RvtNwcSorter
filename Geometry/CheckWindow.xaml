@@ -1,0 +1,289 @@
+<Window x:Class="RevitNwcExportTool.Geometry.CheckWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RevitNwcExportTool.Geometry"
+        Title="RevitNwcExportTool — Проверка 3D-геометрии RVT" Width="1100" Height="665"
+        MinWidth="840" MinHeight="490" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13"
+        Background="#1B2027" Foreground="#E9EEF5" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Panel" Color="#242B35" />
+        <SolidColorBrush x:Key="Line" Color="#384352" />
+        <SolidColorBrush x:Key="Muted" Color="#ADBACA" />
+        <SolidColorBrush x:Key="Accent" Color="#7AB9FF" />
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="#E9EEF5" />
+            <Setter Property="Background" Value="#303B49" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="Padding" Value="13,6" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.42" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="#E9EEF5" />
+            <Setter Property="CaretBrush" Value="#E9EEF5" />
+            <Setter Property="Background" Value="#191F27" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <Style x:Key="ResultText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static local:CheckStatus.Running}">
+                    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static local:CheckStatus.HostGeometry}">
+                    <Setter Property="Foreground" Value="#80DEA9" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static local:CheckStatus.LinkedGeometry}">
+                    <Setter Property="Foreground" Value="#8EC6FF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static local:CheckStatus.Empty}">
+                    <Setter Property="Foreground" Value="#FFD087" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static local:CheckStatus.ViewUnavailable}">
+                    <Setter Property="Foreground" Value="#FFD087" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static local:CheckStatus.Error}">
+                    <Setter Property="Foreground" Value="#FFABAB" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RowCheckBox" TargetType="CheckBox">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Width="18" Height="18">
+                            <Border x:Name="Box" BorderBrush="#73879D" BorderThickness="1" CornerRadius="3"
+                                    Background="#1B212A" />
+                            <Path x:Name="Tick" Data="M 4,9 L 8,13 L 14,5" StrokeThickness="2"
+                                  Stroke="#17283F" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#2C3745" />
+            <Setter Property="Foreground" Value="#CAD7E7" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Height" Value="34" />
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Foreground" Value="#E9EEF5" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#2B3543" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#34485F" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="#E9EEF5" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="Transparent" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border x:Name="SourcePanel" Background="{StaticResource Panel}" Padding="14"
+                CornerRadius="7" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="250" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Label Target="{Binding ElementName=SourcePath}" Foreground="#E9EEF5" Padding="0,0,0,5"
+                       FontWeight="SemiBold" Content="Путь к папке или RVT, включая rsn://" />
+                <DockPanel Grid.Row="1" LastChildFill="True">
+                    <Button x:Name="AddSourceButton" DockPanel.Dock="Right" Margin="8,0,0,0"
+                            Click="AddPathClick" Content="Добавить" />
+                    <TextBox x:Name="SourcePath" KeyDown="SourcePathKeyDown" />
+                </DockPanel>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,9,0,0">
+                    <Button Click="AddFilesClick" Content="Выбрать файлы…" />
+                    <Button Margin="8,0,0,0" Click="AddFolderClick" Content="Выбрать папку…" />
+                </StackPanel>
+                <Label Grid.Column="2" Target="{Binding ElementName=ViewName}" Foreground="#E9EEF5"
+                       FontWeight="SemiBold" Padding="0,0,0,5" Content="Ориентация 3D-вида (по имени)" />
+                <TextBox x:Name="ViewName" Grid.Column="2" Grid.Row="1"
+                         ToolTip="Имя существующего ортогонального вида. С него берётся ориентация временного вида." />
+                <TextBlock Grid.Column="2" Grid.Row="2" Margin="0,9,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource Muted}" Text="По умолчанию — временный 3D-вид без обрезки." />
+                <Expander x:Name="ReportPanel" Grid.Row="3" Grid.ColumnSpan="3" Margin="0,11,0,0"
+                          Foreground="#E9EEF5" Header="Вставить отчёт NWC" Expanded="ReportExpanded">
+                    <StackPanel Margin="0,7,0,0">
+                        <DockPanel Margin="0,0,0,7">
+                            <Button DockPanel.Dock="Right" x:Name="RunReportButton" Margin="8,0,0,0"
+                                    Click="RunReportClick" Content="Найти и проверить" />
+                            <Button DockPanel.Dock="Right" Margin="8,0,0,0"
+                                    Click="ChooseReportFolderClick" Content="Указать папку…" />
+                            <Label Target="{Binding ElementName=ReportText}" Foreground="{StaticResource Muted}"
+                                   VerticalAlignment="Center" Padding="0"
+                                   Content="Вставьте отчёт целиком. Поиск идёт по папке в поле выше." />
+                        </DockPanel>
+                        <TextBox x:Name="ReportText" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 VerticalContentAlignment="Top" Height="72"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+                        <TextBox x:Name="ReportSummary" Margin="0,7,0,0" IsReadOnly="True"
+                                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top" MaxHeight="65" MinHeight="0"
+                                 Visibility="Collapsed" />
+                    </StackPanel>
+                </Expander>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Background="{StaticResource Panel}" CornerRadius="7" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,9">
+                    <StackPanel x:Name="ListActions" Orientation="Horizontal" DockPanel.Dock="Left">
+                        <Button x:Name="ToggleMarks" Click="ToggleMarksClick" Content="Снять отметки" />
+                        <Button x:Name="RemoveButton" Margin="8,0,0,0" Click="RemoveMarkedClick"
+                                Content="Убрать отмеченные" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Label Target="{Binding ElementName=SearchBox}" Padding="0,0,8,0" VerticalAlignment="Center"
+                               Foreground="{StaticResource Muted}" Content="Поиск по моделям" />
+                        <TextBox x:Name="SearchBox" Width="195" TextChanged="SearchChanged" />
+                    </StackPanel>
+                </DockPanel>
+                <DataGrid x:Name="Models" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True"
+                          HeadersVisibility="Column" SelectionMode="Single" SelectionUnit="FullRow"
+                          Background="#212832" RowBackground="#222A34" AlternatingRowBackground="#252E39"
+                          BorderBrush="{StaticResource Line}" RowHeight="34" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#303B49" EnableRowVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="40" MinWidth="40" CanUserSort="False" CanUserResize="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox Style="{StaticResource RowCheckBox}"
+                                              AutomationProperties.Name="Проверить модель"
+                                              IsEnabled="{Binding IsEnabled, ElementName=ListActions}"
+                                              IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Модель" Binding="{Binding Name}" Width="1.35*" MinWidth="155"
+                                            ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="3D-вид" Binding="{Binding ViewName}" Width="*" MinWidth="110"
+                                            ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Результат" Binding="{Binding StatusText}" Width="170" MinWidth="170"
+                                            ElementStyle="{StaticResource ResultText}" />
+                        <DataGridTextColumn Header="Время" Binding="{Binding Duration}" SortMemberPath="Elapsed"
+                                            Width="75" MinWidth="75" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Полный путь" Binding="{Binding Path}" Width="1.75*" MinWidth="250"
+                                            ElementStyle="{StaticResource CellText}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Grid.Row="1" x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsHitTestVisible="False" Foreground="{StaticResource Muted}" Text="Добавьте модели RVT." />
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Background="{StaticResource Panel}" Padding="12,8" CornerRadius="5"
+                MinHeight="39" Margin="0,9,0,0">
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}"
+                       Text="{Binding SelectedItem.Detail, ElementName=Models,
+                              TargetNullValue='Выберите строку, чтобы увидеть подробности.',
+                              FallbackValue='Выберите строку, чтобы увидеть подробности.'}" />
+        </Border>
+        <Grid Grid.Row="3" Margin="0,11,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                <TextBlock x:Name="Footer" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                <ProgressBar x:Name="BatchProgress" Margin="0,5,0,0" Height="3" Visibility="Collapsed"
+                             Foreground="{StaticResource Accent}" Background="#303B49" BorderThickness="0" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="CopyGeometryReportButton" Margin="0,0,8,0" Click="CopyGeometryReportClick"
+                        Content="Копировать отчёт 3D"
+                        ToolTip="Скопировать результаты и раздел полных путей для выгрузки NWC." />
+                <Button x:Name="CopyExportPathsButton" Margin="0,0,8,0" Click="CopyExportPathsClick"
+                        Content="Копировать пути с 3D"
+                        ToolTip="Скопировать полные пути со статусом «Есть 3D» для вставки в пакетный экспорт NWC." />
+                <Button x:Name="RunButton" Click="RunClick" Background="#7AB9FF" BorderBrush="#7AB9FF"
+                        Foreground="#10243A" FontWeight="SemiBold" Content="Проверить" />
+                <Button x:Name="StopButton" Margin="8,0,0,0" Click="StopClick"
+                        Visibility="Collapsed" Content="Остановить" />
+                <Button Margin="8,0,0,0" Click="CloseClick" Content="Закрыть" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-namespace RvtNwcSorter
+namespace RevitNwcExportTool
 {
     public sealed class SortEntry
     {
@@ -25,6 +25,20 @@ namespace RvtNwcSorter
             Status = status;
             Ready = ready;
         }
+    }
+
+    internal sealed class NwcIssue
+    {
+        internal NwcIssue(string modelPath, string relativePath, bool emptyNwc)
+        {
+            ModelPath = modelPath;
+            EmptyNwc = emptyNwc;
+            ReportLine = relativePath + (emptyNwc ? "  —  NWC пустой" : "  —  NWC отсутствует");
+        }
+
+        internal string ModelPath { get; }
+        internal bool EmptyNwc { get; }
+        internal string ReportLine { get; }
     }
 
     public static class Sorter
@@ -69,13 +83,24 @@ namespace RvtNwcSorter
             return Preview(directory, new FolderSettings());
         }
 
-        internal static string[] FindMissingNwc(string directory, FolderSettings settings, out int modelCount)
+        internal static NwcIssue[] FindMissingNwc(string directory, FolderSettings settings, out int modelCount,
+            bool includeStandardExportFolders = false)
         {
             var folderNames = new HashSet<string>(settings.Rules.Select(rule => rule.Name),
                 StringComparer.OrdinalIgnoreCase);
+            bool IncludeFolder(string path)
+            {
+                string name = Path.GetFileName(path);
+                return folderNames.Contains(name) || includeStandardExportFolders &&
+                    (string.Equals(name, "RVT", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(name, "NWC", StringComparison.OrdinalIgnoreCase) ||
+                     name.StartsWith("RVT-", StringComparison.OrdinalIgnoreCase) ||
+                     name.StartsWith("NWC-", StringComparison.OrdinalIgnoreCase));
+            }
+
             var files = Directory.EnumerateFiles(directory)
                 .Concat(Directory.EnumerateDirectories(directory)
-                    .Where(path => folderNames.Contains(Path.GetFileName(path)) &&
+                    .Where(path => IncludeFolder(path) &&
                         (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
                     .SelectMany(path => Directory.EnumerateFiles(path)))
                 .ToArray();
@@ -99,8 +124,8 @@ namespace RvtNwcSorter
             return models.Where(path => !exported.Contains(Path.GetFileNameWithoutExtension(path)))
                 .OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
-                .Select(path => path.Substring(prefix.Length) +
-                    (empty.Contains(Path.GetFileNameWithoutExtension(path)) ? "  —  NWC пустой" : "  —  NWC отсутствует"))
+                .Select(path => new NwcIssue(path, path.Substring(prefix.Length),
+                    empty.Contains(Path.GetFileNameWithoutExtension(path))))
                 .ToArray();
         }
 
@@ -213,6 +238,21 @@ namespace RvtNwcSorter
 
     internal sealed class SorterForm : Form
     {
+        internal SorterForm()
+        {
+            Text = "RevitNwcExportTool — Сортировка RVT и NWC";
+            ClientSize = new Size(980, 610);
+            MinimumSize = new Size(760, 430);
+            StartPosition = FormStartPosition.CenterParent;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            var sorter = new SorterPanel();
+            Controls.Add(sorter);
+            FormClosing += (_, __) => sorter.RememberDirectory();
+        }
+    }
+
+    internal sealed class SorterPanel : UserControl
+    {
         private static readonly Color Surface = Color.FromArgb(24, 29, 40);
         private static readonly Color Panel = Color.FromArgb(34, 42, 57);
         private static readonly Color Border = Color.FromArgb(55, 66, 85);
@@ -251,14 +291,18 @@ namespace RvtNwcSorter
             Text = "Укажите корневую папку выгрузки."
         };
         private readonly Button move = MakeButton("Переместить отмеченные", true);
+        private readonly Action<string, string[]> requestGeometry;
+        private readonly Func<IntPtr> ownerHandle;
+        private readonly FolderHistory folders;
         private FolderSettings settings = new FolderSettings();
 
-        internal SorterForm()
+        internal SorterPanel(Action<string, string[]> requestGeometry = null, Func<IntPtr> ownerHandle = null,
+            FolderHistory folders = null)
         {
-            Text = "Сортировка RVT и NWC";
-            ClientSize = new Size(980, 610);
-            MinimumSize = new Size(760, 430);
-            StartPosition = FormStartPosition.CenterParent;
+            this.requestGeometry = requestGeometry;
+            this.ownerHandle = ownerHandle;
+            this.folders = folders ?? new FolderHistory();
+            Dock = DockStyle.Fill;
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = new Font("Segoe UI", 10F);
             BackColor = Surface;
@@ -281,13 +325,6 @@ namespace RvtNwcSorter
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(layout);
 
-            var title = new Label
-            {
-                Text = "Сортировка выгрузок",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 20F, FontStyle.Bold),
-                Margin = new Padding(0, 0, 0, 8)
-            };
             var pathLabel = new Label
             {
                 Text = "Корневая папка выгрузки",
@@ -309,9 +346,25 @@ namespace RvtNwcSorter
                 Margin = new Padding(0, 4, 0, 12)
             };
             actions.Controls.AddRange(new Control[] { open, dated, create, preview, analyze, configure });
+            if (requestGeometry != null)
+            {
+                var geometry = MakeButton("Проверка 3D…");
+                geometry.Click += delegate { OpenGeometry(directory.Text.Trim().Trim('"'), null); };
+                actions.Controls.Add(geometry);
+            }
 
-            layout.Controls.Add(title, 0, 0);
-            layout.SetColumnSpan(title, 2);
+            if (ownerHandle == null)
+            {
+                var title = new Label
+                {
+                    Text = "Сортировка выгрузок",
+                    AutoSize = true,
+                    Font = new Font("Segoe UI", 20F, FontStyle.Bold),
+                    Margin = new Padding(0, 0, 0, 8)
+                };
+                layout.Controls.Add(title, 0, 0);
+                layout.SetColumnSpan(title, 2);
+            }
             layout.Controls.Add(pathLabel, 0, 1);
             layout.SetColumnSpan(pathLabel, 2);
             layout.Controls.Add(directory, 0, 2);
@@ -384,7 +437,19 @@ namespace RvtNwcSorter
                 summary.Text = "Настройки недоступны. Используются стандартные имена.";
                 summary.AccessibleDescription = ex.Message;
             }
+
+            directory.Text = this.folders.Get(FolderHistory.SorterRoot);
+            if (directory.TextLength > 0)
+                Load += LoadRememberedDirectory;
         }
+
+        private void LoadRememberedDirectory(object sender, EventArgs args)
+        {
+            Load -= LoadRememberedDirectory;
+            Preview();
+        }
+
+        internal void RememberDirectory() => folders.Remember(FolderHistory.SorterRoot, directory.Text);
 
         private static Button MakeButton(string caption, bool primary = false)
         {
@@ -419,7 +484,7 @@ namespace RvtNwcSorter
         {
             try
             {
-                string path = WindowsFolderPicker.Pick(Handle, directory.Text.Trim().Trim('"'));
+                string path = WindowsFolderPicker.Pick(DialogOwner.Handle, directory.Text.Trim().Trim('"'));
                 if (path == null)
                     return;
                 directory.Text = path;
@@ -435,7 +500,11 @@ namespace RvtNwcSorter
         {
             string path = directory.Text.Trim().Trim('"');
             if (Directory.Exists(path))
-                return Path.GetFullPath(path);
+            {
+                string fullPath = Path.GetFullPath(path);
+                folders.Remember(FolderHistory.SorterRoot, fullPath);
+                return fullPath;
+            }
 
             summary.Text = "Укажите существующую папку.";
             return null;
@@ -474,7 +543,7 @@ namespace RvtNwcSorter
             var errors = Sorter.CreateFolders(path, settings).ToList();
             summary.Text = string.Format("Готово папок: {0} из {1}.", count - errors.Count, count);
             if (errors.Count > 0)
-                MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Создание папок",
+                MessageBox.Show(DialogOwner, string.Join(Environment.NewLine, errors), "Создание папок",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -499,11 +568,11 @@ namespace RvtNwcSorter
             }
             catch (IOException ex)
             {
-                MessageBox.Show(this, ex.Message, "Не удалось создать папку");
+                MessageBox.Show(DialogOwner, ex.Message, "Не удалось создать папку");
             }
             catch (UnauthorizedAccessException ex)
             {
-                MessageBox.Show(this, ex.Message, "Не удалось создать папку");
+                MessageBox.Show(DialogOwner, ex.Message, "Не удалось создать папку");
             }
         }
 
@@ -511,7 +580,7 @@ namespace RvtNwcSorter
         {
             using (var dialog = new SettingsDialog(settings))
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (dialog.ShowDialog(DialogOwner) != DialogResult.OK)
                     return;
 
                 settings = dialog.Settings;
@@ -528,7 +597,7 @@ namespace RvtNwcSorter
                     return;
 
                 int modelCount;
-                string[] missing = Sorter.FindMissingNwc(root, settings, out modelCount);
+                NwcIssue[] missing = Sorter.FindMissingNwc(root, settings, out modelCount);
                 string result = modelCount == 0 ? "В папке и настроенных подпапках нет RVT для проверки." :
                     string.Format("Проверено RVT: {0}    ·    Без непустого NWC: {1}", modelCount, missing.Length);
                 using (var dialog = new Form
@@ -572,24 +641,53 @@ namespace RvtNwcSorter
                         ForeColor = Ink,
                         ScrollBars = ScrollBars.Both,
                         WordWrap = false,
-                        Lines = missing
+                        Lines = missing.Select(issue => issue.ReportLine).ToArray()
                     }, 0, 2);
                     var close = MakeButton("Закрыть");
                     close.Anchor = AnchorStyles.Right;
                     close.DialogResult = DialogResult.Cancel;
-                    layout.Controls.Add(close, 0, 3);
+                    var reportActions = new FlowLayoutPanel
+                    {
+                        AutoSize = true,
+                        Anchor = AnchorStyles.Right,
+                        WrapContents = false
+                    };
+                    if (requestGeometry != null && missing.Length > 0)
+                    {
+                        var geometry = MakeButton("Передать в проверку 3D", true);
+                        geometry.DialogResult = DialogResult.OK;
+                        reportActions.Controls.Add(geometry);
+                    }
+                    reportActions.Controls.Add(close);
+                    layout.Controls.Add(reportActions, 0, 3);
                     dialog.CancelButton = close;
-                    dialog.ShowDialog(this);
+                    if (dialog.ShowDialog(DialogOwner) == DialogResult.OK)
+                        OpenGeometry(root, missing.Select(issue => issue.ModelPath).ToArray());
                 }
             }
             catch (IOException ex)
             {
-                MessageBox.Show(this, ex.Message, "Не удалось завершить анализ");
+                MessageBox.Show(DialogOwner, ex.Message, "Не удалось завершить анализ");
             }
             catch (UnauthorizedAccessException ex)
             {
-                MessageBox.Show(this, ex.Message, "Не удалось завершить анализ");
+                MessageBox.Show(DialogOwner, ex.Message, "Не удалось завершить анализ");
             }
+        }
+
+        private IWin32Window DialogOwner => ownerHandle == null
+            ? (IWin32Window)FindForm() ?? this : new HostWindow(ownerHandle());
+
+        private void OpenGeometry(string source, string[] modelPaths)
+        {
+            RememberDirectory();
+            requestGeometry(source, modelPaths);
+        }
+
+        private sealed class HostWindow : IWin32Window
+        {
+            internal HostWindow(IntPtr handle) { Handle = handle; }
+            public IntPtr Handle { get; }
         }
 
         private void Preview()

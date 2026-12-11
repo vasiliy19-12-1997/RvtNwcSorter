@@ -1,0 +1,24 @@
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <ProjectGuid>{D8C4ED26-E8B8-4535-A9A9-38B67B85B3DE}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>RevitNwcExportTool</AssemblyName>
+    <RootNamespace>RevitNwcExportTool</RootNamespace>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <Optimize>true</Optimize>
+    <OutputPath>dist\</OutputPath>
+    <IntermediateOutputPath>obj\Standalone\$(Configuration)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Compile Include="FolderHistory.cs;FolderSettings.cs;Sorter.cs;WindowsFolderPicker.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace RvtNwcSorter
+namespace RevitNwcExportTool
 {
     internal sealed class FolderRule
     {

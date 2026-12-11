@@ -1,21 +1,37 @@
 param(
-    [string]$RevitPath = 'D:\Programs\Revit 2024'
+    [string]$RevitPath,
+    [ValidateSet('2022', '2024')]
+    [string]$RevitVersion = '2024',
+    [string]$MSBuildPath
 )
 
 $ErrorActionPreference = 'Stop'
-$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$output = Join-Path $PSScriptRoot 'dist'
-New-Item -ItemType Directory -Path $output -Force | Out-Null
+if (-not $RevitPath) {
+    $RevitPath = "D:\Programs\Revit $RevitVersion"
+}
 
-$source = Join-Path $PSScriptRoot 'Sorter.cs'
-$settings = Join-Path $PSScriptRoot 'FolderSettings.cs'
-$picker = Join-Path $PSScriptRoot 'WindowsFolderPicker.cs'
-$common = @('/nologo', '/codepage:65001', '/optimize+', '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll')
-& $compiler @common /target:winexe "/out:$output\RvtNwcSorter.exe" $source $settings $picker
-if ($LASTEXITCODE -ne 0) { throw 'EXE build failed.' }
+foreach ($assembly in 'RevitAPI.dll', 'RevitAPIUI.dll') {
+    if (-not (Test-Path -LiteralPath (Join-Path $RevitPath $assembly) -PathType Leaf)) {
+        throw "Cannot find $assembly in '$RevitPath'. Use -RevitPath for your Revit installation."
+    }
+}
 
-$api = Join-Path $RevitPath 'RevitAPI.dll'
-$apiUi = Join-Path $RevitPath 'RevitAPIUI.dll'
-$command = Join-Path $PSScriptRoot 'RevitCommand.cs'
-& $compiler @common /target:library /platform:x64 /define:REVIT "/reference:$api" "/reference:$apiUi" "/out:$output\RvtNwcSorter2024.dll" $source $settings $picker $command
-if ($LASTEXITCODE -ne 0) { throw 'Revit DLL build failed.' }
+if (-not $MSBuildPath) {
+    $command = Get-Command MSBuild.exe -ErrorAction SilentlyContinue
+    if ($command) {
+        $MSBuildPath = $command.Source
+    } else {
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        if (Test-Path -LiteralPath $vswhere) {
+            $MSBuildPath = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\MSBuild.exe' |
+                Select-Object -First 1
+        }
+    }
+}
+if (-not $MSBuildPath) {
+    throw 'MSBuild was not found. Use Visual Studio Developer PowerShell or pass -MSBuildPath.'
+}
+
+$solution = Join-Path $PSScriptRoot 'RevitNwcExportTool.sln'
+& $MSBuildPath $solution /nologo /v:minimal /p:Configuration=Release /p:Platform=x64 "/p:RevitVersion=$RevitVersion" "/p:RevitApiDir=$RevitPath"
+if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }

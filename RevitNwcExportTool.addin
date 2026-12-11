@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Command">
+    <Assembly>RevitNwcExportTool.dll</Assembly>
+    <AddInId>5E0F68EF-9E2D-4F29-8DEB-012F57AF96D5</AddInId>
+    <FullClassName>RevitNwcExportTool.Export.BatchExportCommand</FullClassName>
+    <AvailabilityClassName>RevitNwcExportTool.SortExportsAvailability</AvailabilityClassName>
+    <VisibilityMode>AlwaysVisible</VisibilityMode>
+    <Text>Экспорт и сортировка NWC</Text>
+    <Description>Пакетный экспорт NWC, сортировка RVT и NWC и проверка 3D-геометрии из одного окна.</Description>
+    <VendorId>BIMT</VendorId>
+  </AddIn>
+</RevitAddIns>

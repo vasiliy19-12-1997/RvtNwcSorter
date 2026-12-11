@@ -1,7 +1,5 @@
 # Build output
-/dist/*
-!/dist/RvtNwcSorter2024.dll
-!/dist/RvtNwcSorter.exe
+dist/
 bin/
 obj/
 
@@ -9,4 +7,3 @@ obj/
 .vs/
 *.user
 *.suo
-/dist
